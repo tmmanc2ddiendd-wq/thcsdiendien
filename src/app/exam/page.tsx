@@ -25,20 +25,41 @@ export default function ExamPage() {
   const [result, setResult] = useState<string | null>(null)
 
   useEffect(() => {
-    const u = getCurrentUser()
-    setUser(u)
-    if (u) setStudentName(u.full_name)
-
     async function load() {
-      const { data } = await supabase.from('questions').select('*')
-      const list = data || []
+      const current = getCurrentUser()
+      setUser(current)
+      if (current) setStudentName(current.full_name)
+
+      const { data: qData } = await supabase.from('questions').select('*')
+      const list = qData || []
       setAllQuestions(list)
 
-      const exams = Array.from(
+      const allExamsInBank = Array.from(
         new Set(list.map((q) => q.exam_name || 'Kỳ thi chung'))
       ).filter(Boolean)
-      setExamList(exams)
-      if (exams.length > 0) setSelectedExam(exams[0])
+
+      let allowedExams: string[] = []
+
+      if (current?.role === 'student') {
+        // Học sinh CHỈ thấy các kỳ thi đã được phân công
+        const { data: assignData } = await supabase
+          .from('exam_assignments')
+          .select('exam_name')
+          .eq('user_id', current.id)
+
+        const assignedNames = Array.from(
+          new Set((assignData || []).map((a: any) => a.exam_name))
+        ).filter(Boolean) as string[]
+
+        // Chỉ giữ những kỳ thi vừa được phân công vừa có câu hỏi trong ngân hàng
+        allowedExams = allExamsInBank.filter((ex) => assignedNames.includes(ex))
+      } else {
+        // Giáo viên / Admin xem được tất cả để kiểm tra
+        allowedExams = allExamsInBank
+      }
+
+      setExamList(allowedExams)
+      if (allowedExams.length > 0) setSelectedExam(allowedExams[0])
 
       setLoading(false)
     }
@@ -59,9 +80,16 @@ export default function ExamPage() {
       return
     }
     if (!selectedExam) {
-      alert('Chưa chọn kỳ thi!')
+      alert('Chưa chọn kỳ thi hoặc bạn không có kỳ thi được phân công!')
       return
     }
+
+    // Chặn thêm 1 lớp bảo vệ: học sinh không được nộp kỳ thi ngoài danh sách cho phép
+    if (user?.role === 'student' && !examList.includes(selectedExam)) {
+      alert('Bạn không được phân công vào kỳ thi này!')
+      return
+    }
+
     setSubmitting(true)
 
     let correctCount = 0
@@ -107,6 +135,8 @@ export default function ExamPage() {
 
   if (loading) return <p className="p-8 text-center">Đang tải đề thi...</p>
 
+  const isStudent = user?.role === 'student'
+
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-blue-700 text-white shadow-md sticky top-0 z-20">
@@ -137,21 +167,34 @@ export default function ExamPage() {
             </label>
             <input
               type="text"
-              className="border border-slate-300 p-3 rounded-lg w-full text-base"
+              className={`border border-slate-300 p-3 rounded-lg w-full text-base ${
+                isStudent ? 'bg-slate-100 text-slate-600' : ''
+              }`}
               value={studentName}
               onChange={(e) => setStudentName(e.target.value)}
+              readOnly={isStudent}
               placeholder="Ví dụ: Nguyễn Văn A"
             />
+            {isStudent && (
+              <p className="text-xs text-gray-500 mt-1">
+                Tên được lấy theo tài khoản đăng nhập của bạn.
+              </p>
+            )}
           </div>
 
           <div>
             <label className="block text-sm font-semibold mb-1 text-slate-700">
-              Chọn Kỳ thi / Bài kiểm tra:
+              {isStudent
+                ? 'Kỳ thi được phân công cho bạn:'
+                : 'Chọn Kỳ thi / Bài kiểm tra:'}
             </label>
+
             {examList.length === 0 ? (
-              <p className="text-sm text-red-500">
-                Chưa có kỳ thi nào trong ngân hàng câu hỏi.
-              </p>
+              <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg text-sm text-amber-800">
+                {isStudent
+                  ? 'Bạn chưa được phân công vào kỳ thi nào (hoặc kỳ thi chưa có câu hỏi). Vui lòng liên hệ Giáo viên / Quản trị viên.'
+                  : 'Chưa có kỳ thi nào trong ngân hàng câu hỏi.'}
+              </div>
             ) : (
               <select
                 className="border border-slate-300 p-3 rounded-lg w-full text-base bg-white"
@@ -172,7 +215,7 @@ export default function ExamPage() {
           </div>
         </div>
 
-        {questions.length === 0 ? (
+        {examList.length === 0 ? null : questions.length === 0 ? (
           <p className="text-gray-500 text-center py-6">
             Kỳ thi này chưa có câu hỏi.
           </p>
@@ -279,7 +322,7 @@ export default function ExamPage() {
           </div>
         )}
 
-        {questions.length > 0 && (
+        {examList.length > 0 && questions.length > 0 && (
           <button
             onClick={handleSubmit}
             disabled={submitting}

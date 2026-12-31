@@ -96,7 +96,7 @@ export default function Home() {
             href="/exam"
             className="text-center bg-green-600 text-white px-5 py-3 rounded-xl font-bold hover:bg-green-700 shadow-sm"
           >
-            Vào làm bài thi ngay ➔
+            Vào thi ➔
           </a>
 
           {(role === 'teacher' || role === 'admin') && (
@@ -105,13 +105,19 @@ export default function Home() {
                 href="/admin"
                 className="text-center bg-blue-600 text-white px-5 py-3 rounded-xl font-bold hover:bg-blue-700 shadow-sm"
               >
-                Quản trị câu hỏi
+                Câu hỏi
+              </a>
+              <a
+                href="/assignments"
+                className="text-center bg-teal-600 text-white px-5 py-3 rounded-xl font-bold hover:bg-teal-700 shadow-sm"
+              >
+                Phân thi
               </a>
               <a
                 href="/stats"
                 className="text-center bg-indigo-600 text-white px-5 py-3 rounded-xl font-bold hover:bg-indigo-700 shadow-sm"
               >
-                Thống kê điểm
+                Thống kê
               </a>
             </>
           )}
@@ -121,7 +127,7 @@ export default function Home() {
               href="/users"
               className="text-center bg-purple-600 text-white px-5 py-3 rounded-xl font-bold hover:bg-purple-700 shadow-sm"
             >
-              Quản lý người dùng
+              Người dùng
             </a>
           )}
         </div>
