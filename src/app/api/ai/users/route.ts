@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 
-export const dynamic = 'force-dynamic'
-
 function checkKey(req: NextRequest) {
   const key = req.headers.get('x-api-key')
   return Boolean(process.env.AI_API_KEY && key === process.env.AI_API_KEY)
