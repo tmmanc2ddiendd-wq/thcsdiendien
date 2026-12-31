@@ -47,8 +47,12 @@ export default function UsersPage() {
         <h1 className="text-xl font-bold text-red-600 mb-4">
           Bạn không có quyền truy cập trang này
         </h1>
-        <p className="mb-4">Chỉ Quản trị viên (Admin) mới được quản lý người dùng.</p>
-        <a href="/" className="text-blue-600 underline">← Về trang chủ</a>
+        <p className="mb-4">
+          Chỉ Quản trị viên (Admin) mới được quản lý người dùng.
+        </p>
+        <a href="/" className="text-blue-600 underline">
+          ← Về trang chủ
+        </a>
       </main>
     )
   }
@@ -105,87 +109,120 @@ export default function UsersPage() {
   }
 
   return (
-    <main className="min-h-screen p-6 bg-gray-50 max-w-3xl mx-auto">
-      <div className="flex justify-between mb-6">
-        <a href="/" className="text-blue-600 underline">← Trang chủ</a>
-        <a href="/admin" className="text-blue-600 underline">Quản trị câu hỏi →</a>
-      </div>
+    <div className="min-h-screen flex flex-col">
+      <header className="bg-purple-700 text-white shadow-md sticky top-0 z-20">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <a href="/" className="font-bold text-sm sm:text-base hover:underline">
+            ← Trang chủ
+          </a>
+          <span className="font-extrabold text-sm sm:text-base truncate">
+            Hệ thống kiểm tra Online_BLSoft
+          </span>
+          <a href="/admin" className="text-xs sm:text-sm underline">
+            Câu hỏi
+          </a>
+        </div>
+      </header>
 
-      <h1 className="text-2xl font-bold mb-4 text-blue-600">Quản lý người dùng</h1>
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 py-6">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-purple-700 mb-4">
+          Quản lý người dùng
+        </h1>
 
-      <form onSubmit={handleSave} className="bg-white p-4 rounded shadow mb-6 space-y-3">
-        <h2 className="font-semibold">
-          {editingId ? 'Sửa người dùng' : 'Thêm người dùng mới'}
-        </h2>
-        <input
-          type="text"
-          className="border p-2 rounded w-full"
-          placeholder="Họ và tên"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-        />
-        <input
-          type="email"
-          className="border p-2 rounded w-full"
-          placeholder="Email (dùng để đăng nhập, không bắt buộc)"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <input
-          type="text"
-          className="border p-2 rounded w-full"
-          placeholder="Mật khẩu (mặc định 123456)"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <select
-          className="border p-2 rounded w-full"
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
+        <form
+          onSubmit={handleSave}
+          className="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 mb-6 space-y-3"
         >
-          <option value="student">Học sinh</option>
-          <option value="teacher">Giáo viên</option>
-          <option value="admin">Quản trị viên (Admin)</option>
-        </select>
+          <h2 className="font-bold text-lg">
+            {editingId ? 'Sửa người dùng' : 'Thêm người dùng mới'}
+          </h2>
+          <input
+            type="text"
+            className="border border-slate-300 p-3 rounded-lg w-full text-base"
+            placeholder="Họ và tên"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
+          <input
+            type="email"
+            className="border border-slate-300 p-3 rounded-lg w-full text-base"
+            placeholder="Email (dùng để đăng nhập, không bắt buộc)"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <input
+            type="text"
+            className="border border-slate-300 p-3 rounded-lg w-full text-base"
+            placeholder="Mật khẩu (mặc định 123456)"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <select
+            className="border border-slate-300 p-3 rounded-lg w-full text-base bg-white"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+          >
+            <option value="student">Học sinh</option>
+            <option value="teacher">Giáo viên</option>
+            <option value="admin">Quản trị viên (Admin)</option>
+          </select>
 
-        <div className="flex gap-2">
-          <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded">
-            {editingId ? 'Cập nhật' : 'Thêm'}
-          </button>
-          {editingId && (
-            <button type="button" onClick={resetForm} className="bg-gray-300 px-4 py-2 rounded">
-              Hủy
+          <div className="flex flex-col sm:flex-row gap-2">
+            <button
+              type="submit"
+              className="bg-purple-600 text-white px-5 py-3 rounded-xl font-bold text-base"
+            >
+              {editingId ? 'Cập nhật' : 'Thêm'}
             </button>
-          )}
-        </div>
-      </form>
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="bg-slate-200 px-5 py-3 rounded-xl font-semibold"
+              >
+                Hủy
+              </button>
+            )}
+          </div>
+        </form>
 
-      {loading ? (
-        <p>Đang tải...</p>
-      ) : users.length === 0 ? (
-        <p className="text-gray-500">Chưa có người dùng nào.</p>
-      ) : (
-        <div className="space-y-2">
-          {users.map((u) => (
-            <div key={u.id} className="bg-white p-3 rounded shadow flex justify-between items-center">
-              <div>
-                <p className="font-semibold">{u.full_name}</p>
-                <p className="text-sm text-gray-500">
-                  {u.email || 'Không có email'} — Vai trò: {u.role} — Mật khẩu: {u.password || '123456'}
-                </p>
+        {loading ? (
+          <p>Đang tải...</p>
+        ) : users.length === 0 ? (
+          <p className="text-gray-500">Chưa có người dùng nào.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {users.map((u) => (
+              <div
+                key={u.id}
+                className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-800">{u.full_name}</p>
+                  <p className="text-xs sm:text-sm text-gray-500 break-words">
+                    {u.email || 'Không có email'} · Vai trò: {u.role} · Mật khẩu:{' '}
+                    {u.password || '123456'}
+                  </p>
+                </div>
+                <div className="flex gap-2 shrink-0 self-end sm:self-center">
+                  <button
+                    onClick={() => startEdit(u)}
+                    className="bg-amber-500 text-white px-3 py-1.5 rounded-lg text-sm font-semibold"
+                  >
+                    Sửa
+                  </button>
+                  <button
+                    onClick={() => handleDelete(u.id)}
+                    className="bg-red-600 text-white px-3 py-1.5 rounded-lg text-sm font-semibold"
+                  >
+                    Xóa
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <button onClick={() => startEdit(u)} className="bg-yellow-500 text-white px-3 py-1 rounded text-sm">
-                  Sửa
-                </button>
-                <button onClick={() => handleDelete(u.id)} className="bg-red-600 text-white px-3 py-1 rounded text-sm">
-                  Xóa
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </main>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
   )
 }
