@@ -81,7 +81,13 @@ export default function Home() {
           href="/admin"
           className="inline-block bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700"
         >
-          Quản trị câu hỏi
+          Câu hỏi
+        </a> 
+                <a
+          href="/users"
+          className="inline-block bg-purple-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-purple-700"
+        >
+          Người dùng
         </a>
       </div>
 
