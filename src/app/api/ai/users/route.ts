@@ -5,16 +5,9 @@ export const dynamic = 'force-dynamic'
 
 function checkKey(req: NextRequest) {
   const key = req.headers.get('x-api-key')
-  if (!process.env.AI_API_KEY || key !== process.env.AI_API_KEY) {
-    return false
-  }
-  return true
+  return Boolean(process.env.AI_API_KEY && key === process.env.AI_API_KEY)
 }
 
-// ==========================================
-// GET: Lấy danh sách người dùng (có lọc)
-// Ví dụ: /api/ai/users?role=student&class_name=10A1&keyword=Nguyen
-// ==========================================
 export async function GET(req: NextRequest) {
   if (!checkKey(req)) {
     return NextResponse.json({ error: 'Sai hoặc thiếu API Key' }, { status: 401 })
@@ -30,47 +23,41 @@ export async function GET(req: NextRequest) {
     .select('*')
     .order('created_at', { ascending: false })
 
-  if (role) {
-    query = query.eq('role', role)
-  }
-  if (className) {
-    query = query.eq('class_name', className)
-  }
+  if (role) query = query.eq('role', role)
+  if (className) query = query.eq('class_name', className)
   if (keyword) {
-    query = query.or(
-      `full_name.ilike.%${keyword}%,email.ilike.%${keyword}%`
-    )
+    query = query.or(`full_name.ilike.%${keyword}%,email.ilike.%${keyword}%`)
   }
 
   const { data, error } = await query
-
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
   return NextResponse.json({ users: data || [] })
 }
 
-// ==========================================
-// POST: Thêm người dùng mới
-// ==========================================
 export async function POST(req: NextRequest) {
   if (!checkKey(req)) {
     return NextResponse.json({ error: 'Sai hoặc thiếu API Key' }, { status: 401 })
   }
 
   const body = await req.json()
-  const { full_name, email, role, password, class_name } = body
+  const fullName = body?.full_name ? String(body.full_name).trim() : ''
+  const email = body?.email ? String(body.email).trim() : ''
+  const role = body?.role ? String(body.role).trim() : 'student'
+  const password = body?.password ? String(body.password).trim() : '123456'
+  const className = body?.class_name ? String(body.class_name).trim() : ''
 
-  if (!full_name || !String(full_name).trim()) {
+  if (!fullName) {
     return NextResponse.json({ error: 'Thiếu full_name' }, { status: 400 })
   }
 
   const payload = {
-    full_name: String(full_name).trim(),
-    email: email && String(email).trim() ? String(email).trim() : null,
-    role: role || 'student',
-    password: password && String(password).trim() ? String(password).trim() : '123456',
-    class_name: class_name && String(class_name).trim() ? String(class_name).trim() : null,
+    full_name: fullName,
+    email: email || null,
+    role,
+    password,
+    class_name: className || null,
   }
 
   const { data, error } = await supabase
@@ -85,40 +72,38 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ message: 'Đã thêm người dùng', user: data })
 }
 
-// ==========================================
-// PUT: Sửa thông tin người dùng theo ID
-// ==========================================
 export async function PUT(req: NextRequest) {
   if (!checkKey(req)) {
     return NextResponse.json({ error: 'Sai hoặc thiếu API Key' }, { status: 401 })
   }
 
   const body = await req.json()
-  const { id, full_name, email, role, password, class_name } = body
-
+  const id = body?.id ? String(body.id) : ''
   if (!id) {
     return NextResponse.json({ error: 'Thiếu id người dùng' }, { status: 400 })
   }
 
-  const updateData: Record<string, any> = {}
+  const updateData: Record<string, string | null> = {}
 
-  if (full_name !== undefined) {
-    if (!String(full_name).trim()) {
-      return NextResponse.json({ error: 'full_name không được để trống' }, { status: 400 })
-    }
-    updateData.full_name = String(full_name).trim()
+  if (body.full_name !== undefined) {
+    const v = String(body.full_name).trim()
+    if (!v) return NextResponse.json({ error: 'full_name không được trống' }, { status: 400 })
+    updateData.full_name = v
   }
-  if (email !== undefined) {
-    updateData.email = email && String(email).trim() ? String(email).trim() : null
+  if (body.email !== undefined) {
+    const v = body.email ? String(body.email).trim() : ''
+    updateData.email = v || null
   }
-  if (role !== undefined) {
-    updateData.role = role
+  if (body.role !== undefined) {
+    updateData.role = String(body.role).trim()
   }
-  if (password !== undefined) {
-    updateData.password = password && String(password).trim() ? String(password).trim() : '123456'
+  if (body.password !== undefined) {
+    const v = body.password ? String(body.password).trim() : ''
+    updateData.password = v || '123456'
   }
-  if (class_name !== undefined) {
-    updateData.class_name = class_name && String(class_name).trim() ? String(class_name).trim() : null
+  if (body.class_name !== undefined) {
+    const v = body.class_name ? String(body.class_name).trim() : ''
+    updateData.class_name = v || null
   }
 
   if (Object.keys(updateData).length === 0) {
@@ -138,10 +123,6 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ message: 'Đã sửa người dùng', user: data })
 }
 
-// ==========================================
-// DELETE: Xóa người dùng theo ID
-// Hỗ trợ ?id=... hoặc body JSON { "id": "..." }
-// ==========================================
 export async function DELETE(req: NextRequest) {
   if (!checkKey(req)) {
     return NextResponse.json({ error: 'Sai hoặc thiếu API Key' }, { status: 401 })
@@ -153,8 +134,10 @@ export async function DELETE(req: NextRequest) {
   if (!id) {
     try {
       const body = await req.json()
-      id = body.id
-    } catch {}
+      id = body?.id ? String(body.id) : null
+    } catch {
+      id = null
+    }
   }
 
   if (!id) {
