@@ -10,6 +10,7 @@ type UserItem = {
   email: string | null
   role: string
   password: string | null
+  class_name: string | null
   created_at: string
 }
 
@@ -23,14 +24,17 @@ export default function UsersPage() {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState('student')
   const [password, setPassword] = useState('123456')
+  const [className, setClassName] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [filterClass, setFilterClass] = useState('ALL')
 
   async function loadUsers() {
     setLoading(true)
     const { data } = await supabase
       .from('users')
       .select('*')
-      .order('created_at', { ascending: false })
+      .order('class_name', { ascending: true })
+      .order('full_name', { ascending: true })
     if (data) setUsers(data)
     setLoading(false)
   }
@@ -63,6 +67,7 @@ export default function UsersPage() {
     setEmail('')
     setRole('student')
     setPassword('123456')
+    setClassName('')
   }
 
   function startEdit(u: UserItem) {
@@ -71,6 +76,7 @@ export default function UsersPage() {
     setEmail(u.email || '')
     setRole(u.role)
     setPassword(u.password || '123456')
+    setClassName(u.class_name || '')
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -85,6 +91,7 @@ export default function UsersPage() {
       email: email.trim() || null,
       role,
       password: password.trim() || '123456',
+      class_name: className.trim() || null,
     }
 
     if (editingId) {
@@ -108,6 +115,21 @@ export default function UsersPage() {
     loadUsers()
   }
 
+  const classList = Array.from(
+    new Set(
+      users
+        .map((u) => u.class_name?.trim())
+        .filter((c): c is string => Boolean(c))
+    )
+  ).sort()
+
+  const filteredUsers =
+    filterClass === 'ALL'
+      ? users
+      : filterClass === '__EMPTY__'
+      ? users.filter((u) => !u.class_name?.trim())
+      : users.filter((u) => u.class_name?.trim() === filterClass)
+
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-purple-700 text-white shadow-md sticky top-0 z-20">
@@ -118,8 +140,8 @@ export default function UsersPage() {
           <span className="font-extrabold text-sm sm:text-base truncate">
             Hệ thống kiểm tra Online_BLSoft
           </span>
-          <a href="/admin" className="text-xs sm:text-sm underline">
-            Câu hỏi
+          <a href="/assignments" className="text-xs sm:text-sm underline">
+            Phân công
           </a>
         </div>
       </header>
@@ -167,6 +189,25 @@ export default function UsersPage() {
             <option value="admin">Quản trị viên (Admin)</option>
           </select>
 
+          <div>
+            <label className="block text-sm font-semibold mb-1 text-slate-700">
+              Nhóm / Lớp (dành cho Học sinh, ví dụ: 10A1, 12A3):
+            </label>
+            <input
+              type="text"
+              className="border border-slate-300 p-3 rounded-lg w-full text-base"
+              placeholder="Ví dụ: 10A1"
+              value={className}
+              onChange={(e) => setClassName(e.target.value)}
+              list="class-suggestions"
+            />
+            <datalist id="class-suggestions">
+              {classList.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </div>
+
           <div className="flex flex-col sm:flex-row gap-2">
             <button
               type="submit"
@@ -186,20 +227,50 @@ export default function UsersPage() {
           </div>
         </form>
 
+        {/* BỘ LỌC THEO LỚP */}
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-3 gap-2">
+          <h2 className="text-lg font-bold">
+            Danh sách người dùng ({filteredUsers.length})
+          </h2>
+          <div className="flex items-center gap-2">
+            <label className="text-sm font-medium shrink-0">Lọc theo lớp:</label>
+            <select
+              className="border border-slate-300 p-2 rounded-lg text-sm bg-white flex-1 sm:flex-none"
+              value={filterClass}
+              onChange={(e) => setFilterClass(e.target.value)}
+            >
+              <option value="ALL">Tất cả</option>
+              {classList.map((c) => (
+                <option key={c} value={c}>
+                  Lớp {c}
+                </option>
+              ))}
+              <option value="__EMPTY__">Chưa xếp lớp</option>
+            </select>
+          </div>
+        </div>
+
         {loading ? (
           <p>Đang tải...</p>
-        ) : users.length === 0 ? (
+        ) : filteredUsers.length === 0 ? (
           <p className="text-gray-500">Chưa có người dùng nào.</p>
         ) : (
           <div className="space-y-2.5">
-            {users.map((u) => (
+            {filteredUsers.map((u) => (
               <div
                 key={u.id}
                 className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3"
               >
                 <div className="min-w-0">
-                  <p className="font-bold text-slate-800">{u.full_name}</p>
-                  <p className="text-xs sm:text-sm text-gray-500 break-words">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-bold text-slate-800">{u.full_name}</p>
+                    {u.role === 'student' && (
+                      <span className="bg-purple-100 text-purple-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+                        {u.class_name?.trim() ? `Lớp ${u.class_name}` : 'Chưa xếp lớp'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm text-gray-500 break-words mt-1">
                     {u.email || 'Không có email'} · Vai trò: {u.role} · Mật khẩu:{' '}
                     {u.password || '123456'}
                   </p>
