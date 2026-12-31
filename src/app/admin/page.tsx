@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { getCurrentUser, type AuthUser } from '@/lib/auth'
 
 type Question = {
   id: string
@@ -21,6 +22,12 @@ const DEFAULT_OPTIONS: OptionItem[] = [
 ]
 
 export default function AdminPage() {
+    const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
+
+  useEffect(() => {
+    const u = getCurrentUser()
+    setCurrentUser(u)
+  }, [])
   const [questions, setQuestions] = useState<Question[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -162,7 +169,17 @@ export default function AdminPage() {
       loadQuestions()
     }
   }
-
+  if (currentUser && currentUser.role === 'student') {
+    return (
+      <main className="min-h-screen p-8 bg-gray-50 text-center">
+        <h1 className="text-xl font-bold text-red-600 mb-4">
+          Bạn không có quyền truy cập trang này
+        </h1>
+        <p className="mb-4">Chỉ Giáo viên hoặc Quản trị viên mới được quản trị câu hỏi.</p>
+        <a href="/" className="text-blue-600 underline">← Về trang chủ</a>
+      </main>
+    )
+  }
   return (
     <main className="min-h-screen p-6 bg-gray-50 max-w-4xl mx-auto">
       <div className="flex justify-between items-center mb-6">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { getCurrentUser, logout, type AuthUser } from '@/lib/auth'
 
 type Attempt = {
   id: string
@@ -14,6 +15,7 @@ type Attempt = {
 }
 
 export default function Home() {
+  const [user, setUser] = useState<AuthUser | null>(null)
   const [attempts, setAttempts] = useState<Attempt[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -22,6 +24,8 @@ export default function Home() {
   const [filterExam, setFilterExam] = useState('ALL')
 
   useEffect(() => {
+    setUser(getCurrentUser())
+
     async function fetchLeaderboard() {
       const { data, error } = await supabase
         .from('attempts')
@@ -36,12 +40,10 @@ export default function Home() {
     fetchLeaderboard()
   }, [])
 
-  // Tạo danh sách lựa chọn cho bộ lọc từ dữ liệu thực tế
   const years = Array.from(new Set(attempts.map((a) => a.school_year))).filter(Boolean)
   const semesters = Array.from(new Set(attempts.map((a) => a.semester))).filter(Boolean)
   const exams = Array.from(new Set(attempts.map((a) => a.exam_name))).filter(Boolean)
 
-  // Lọc dữ liệu theo lựa chọn
   const filtered = attempts.filter((a) => {
     const okYear = filterYear === 'ALL' || a.school_year === filterYear
     const okSem = filterSemester === 'ALL' || a.semester === filterSemester
@@ -49,7 +51,6 @@ export default function Home() {
     return okYear && okSem && okExam
   })
 
-  // Mỗi học sinh chỉ lấy điểm cao nhất
   const seenStudents = new Set<string>()
   const topStudents: Attempt[] = []
   for (const a of filtered) {
@@ -61,8 +62,29 @@ export default function Home() {
     if (topStudents.length >= 20) break
   }
 
+  const role = user?.role || 'student'
+
   return (
     <main className="min-h-screen p-6 bg-gray-50 max-w-4xl mx-auto">
+      {/* THANH NGƯỜI DÙNG */}
+      <div className="bg-white p-3 rounded shadow mb-6 flex justify-between items-center flex-wrap gap-2">
+        <div className="text-sm">
+          Xin chào, <strong>{user?.full_name}</strong> (
+          {role === 'admin'
+            ? 'Quản trị viên'
+            : role === 'teacher'
+            ? 'Giáo viên'
+            : 'Học sinh'}
+          )
+        </div>
+        <button
+          onClick={logout}
+          className="bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded text-sm font-medium"
+        >
+          Đăng xuất
+        </button>
+      </div>
+
       <h1 className="text-3xl font-bold mb-2 text-blue-600 text-center">
         Bảng xếp hạng học sinh
       </h1>
@@ -70,25 +92,34 @@ export default function Home() {
         Top học sinh có điểm cao nhất theo kỳ thi, học kỳ, năm học
       </p>
 
+      {/* NÚT CHỨC NĂNG THEO PHÂN QUYỀN */}
       <div className="text-center mb-6 flex justify-center gap-4 flex-wrap">
-        <a
-          href="/exam"
-          className="inline-block bg-green-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-green-700"
-        >
-          Vào thi ➔
-        </a> 
-        <a
-          href="/admin"
-          className="inline-block bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700"
-        >
-          Câu hỏi
-        </a> 
-                <a
-          href="/users"
-          className="inline-block bg-purple-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-purple-700"
-        >
-          Người dùng
-        </a>
+        {(role === 'student' || role === 'teacher' || role === 'admin') && (
+          <a
+            href="/exam"
+            className="inline-block bg-green-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-green-700"
+          >
+            Vào thi ➔
+          </a>
+        )}
+
+        {(role === 'teacher' || role === 'admin') && (
+          <a
+            href="/admin"
+            className="inline-block bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700"
+          >
+            Câu hỏi
+          </a>
+        )}
+
+        {role === 'admin' && (
+          <a
+            href="/users"
+            className="inline-block bg-purple-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-purple-700"
+          >
+            Người dùng
+          </a>
+        )}
       </div>
 
       {/* BỘ LỌC */}
@@ -102,9 +133,7 @@ export default function Home() {
           >
             <option value="ALL">Tất cả năm học</option>
             {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
+              <option key={y} value={y}>{y}</option>
             ))}
           </select>
         </div>
@@ -118,9 +147,7 @@ export default function Home() {
           >
             <option value="ALL">Tất cả học kỳ</option>
             {semesters.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
+              <option key={s} value={s}>{s}</option>
             ))}
           </select>
         </div>
@@ -134,9 +161,7 @@ export default function Home() {
           >
             <option value="ALL">Tất cả kỳ thi</option>
             {exams.map((ex) => (
-              <option key={ex} value={ex}>
-                {ex}
-              </option>
+              <option key={ex} value={ex}>{ex}</option>
             ))}
           </select>
         </div>
