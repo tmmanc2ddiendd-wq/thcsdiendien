@@ -10,6 +10,7 @@ type Question = {
   type: string
   options: any
   correct_answer: any
+  exam_name: string
 }
 
 type OptionItem = { label: string; text: string }
@@ -22,17 +23,16 @@ const DEFAULT_OPTIONS: OptionItem[] = [
 ]
 
 export default function AdminPage() {
-    const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
+  const [checked, setChecked] = useState(false)
 
-  useEffect(() => {
-    const u = getCurrentUser()
-    setCurrentUser(u)
-  }, [])
   const [questions, setQuestions] = useState<Question[]>([])
   const [loading, setLoading] = useState(true)
+  const [filterExam, setFilterExam] = useState('ALL')
 
   // Trạng thái form
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [examName, setExamName] = useState('Kiểm tra 15 phút')
   const [content, setContent] = useState('')
   const [type, setType] = useState('single_choice')
   const [options, setOptions] = useState<OptionItem[]>(DEFAULT_OPTIONS)
@@ -46,14 +46,29 @@ export default function AdminPage() {
     const { data, error } = await supabase
       .from('questions')
       .select('*')
+      .order('exam_name', { ascending: true })
       .order('created_at', { ascending: false })
     if (!error && data) setQuestions(data)
     setLoading(false)
   }
 
   useEffect(() => {
+    setCurrentUser(getCurrentUser())
+    setChecked(true)
     loadQuestions()
   }, [])
+
+  if (checked && currentUser?.role === 'student') {
+    return (
+      <main className="min-h-screen p-8 bg-gray-50 text-center">
+        <h1 className="text-xl font-bold text-red-600 mb-4">
+          Bạn không có quyền truy cập trang này
+        </h1>
+        <p className="mb-4">Chỉ Giáo viên hoặc Quản trị viên mới được quản trị câu hỏi.</p>
+        <a href="/" className="text-blue-600 underline">← Về trang chủ</a>
+      </main>
+    )
+  }
 
   function resetForm() {
     setEditingId(null)
@@ -67,6 +82,7 @@ export default function AdminPage() {
 
   function startEdit(q: Question) {
     setEditingId(q.id)
+    setExamName(q.exam_name || 'Kỳ thi chung')
     setContent(q.content)
     setType(q.type)
     if (Array.isArray(q.options) && q.options.length > 0) {
@@ -101,6 +117,10 @@ export default function AdminPage() {
       alert('Vui lòng nhập nội dung câu hỏi!')
       return
     }
+    if (!examName.trim()) {
+      alert('Vui lòng nhập tên kỳ thi / bài kiểm tra!')
+      return
+    }
 
     let finalOptions: any = null
     let finalAnswer: any = null
@@ -131,13 +151,11 @@ export default function AdminPage() {
       }
     } else if (type === 'true_false') {
       finalAnswer = correctTF
-    } else if (type === 'essay') {
-      finalOptions = null
-      finalAnswer = null
     }
 
     setSaving(true)
     const payload = {
+      exam_name: examName.trim(),
       content: content.trim(),
       type,
       options: finalOptions,
@@ -163,46 +181,57 @@ export default function AdminPage() {
   async function handleDelete(id: string) {
     if (!confirm('Bạn có chắc muốn xóa câu hỏi này không?')) return
     const { error } = await supabase.from('questions').delete().eq('id', id)
-    if (error) {
-      alert('Lỗi khi xóa: ' + error.message)
-    } else {
-      loadQuestions()
-    }
+    if (error) alert('Lỗi khi xóa: ' + error.message)
+    else loadQuestions()
   }
-  if (currentUser && currentUser.role === 'student') {
-    return (
-      <main className="min-h-screen p-8 bg-gray-50 text-center">
-        <h1 className="text-xl font-bold text-red-600 mb-4">
-          Bạn không có quyền truy cập trang này
-        </h1>
-        <p className="mb-4">Chỉ Giáo viên hoặc Quản trị viên mới được quản trị câu hỏi.</p>
-        <a href="/" className="text-blue-600 underline">← Về trang chủ</a>
-      </main>
-    )
-  }
+
+  const examList = Array.from(
+    new Set(questions.map((q) => q.exam_name || 'Kỳ thi chung'))
+  ).filter(Boolean)
+
+  const filteredQuestions =
+    filterExam === 'ALL'
+      ? questions
+      : questions.filter((q) => (q.exam_name || 'Kỳ thi chung') === filterExam)
+
   return (
     <main className="min-h-screen p-6 bg-gray-50 max-w-4xl mx-auto">
-      <div className="flex justify-between items-center mb-6">
-        <a href="/" className="text-blue-600 underline">
-          ← Về trang chủ
-        </a>
-        <a href="/exam" className="text-green-600 underline">
-          Đi làm bài thi →
-        </a>
+      <div className="flex justify-between items-center mb-6 flex-wrap gap-2">
+        <a href="/" className="text-blue-600 underline">← Về trang chủ</a>
+        <div className="flex gap-4">
+          <a href="/stats" className="text-indigo-600 underline">Xem thống kê →</a>
+          <a href="/exam" className="text-green-600 underline">Đi làm bài thi →</a>
+        </div>
       </div>
 
       <h1 className="text-2xl font-bold mb-4 text-blue-600">
-        Quản trị ngân hàng câu hỏi
+        Quản trị ngân hàng câu hỏi theo Kỳ thi
       </h1>
 
       {/* FORM THÊM / SỬA */}
-      <form
-        onSubmit={handleSave}
-        className="bg-white p-4 rounded shadow mb-8 space-y-4"
-      >
+      <form onSubmit={handleSave} className="bg-white p-4 rounded shadow mb-8 space-y-4">
         <h2 className="font-semibold text-lg">
           {editingId ? 'Sửa câu hỏi' : 'Thêm câu hỏi mới'}
         </h2>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            Thuộc Kỳ thi / Bài kiểm tra:
+          </label>
+          <input
+            type="text"
+            className="border p-2 rounded w-full"
+            value={examName}
+            onChange={(e) => setExamName(e.target.value)}
+            placeholder="Ví dụ: Kiểm tra 15 phút, Thi giữa kỳ I..."
+            list="exam-suggestions"
+          />
+          <datalist id="exam-suggestions">
+            {examList.map((ex) => (
+              <option key={ex} value={ex} />
+            ))}
+          </datalist>
+        </div>
 
         <div>
           <label className="block text-sm font-medium mb-1">Nội dung câu hỏi:</label>
@@ -253,18 +282,14 @@ export default function AdminPage() {
                   onChange={(e) => setCorrectSingle(e.target.value)}
                 >
                   {options.map((o) => (
-                    <option key={o.label} value={o.label}>
-                      {o.label}
-                    </option>
+                    <option key={o.label} value={o.label}>{o.label}</option>
                   ))}
                 </select>
               </div>
             )}
             {type === 'multiple_choice' && (
               <div className="mt-2">
-                <label className="block text-sm font-medium">
-                  Chọn các đáp án đúng:
-                </label>
+                <label className="block text-sm font-medium">Chọn các đáp án đúng:</label>
                 <div className="flex gap-4 mt-1">
                   {options.map((o) => (
                     <label key={o.label} className="flex items-center gap-1">
@@ -311,37 +336,51 @@ export default function AdminPage() {
             {saving ? 'Đang lưu...' : editingId ? 'Cập nhật câu hỏi' : 'Thêm câu hỏi'}
           </button>
           {editingId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="bg-gray-300 px-4 py-2 rounded"
-            >
+            <button type="button" onClick={resetForm} className="bg-gray-300 px-4 py-2 rounded">
               Hủy sửa
             </button>
           )}
         </div>
       </form>
 
-      {/* DANH SÁCH CÂU HỎI */}
-      <h2 className="text-xl font-bold mb-3">
-        Danh sách câu hỏi ({questions.length})
-      </h2>
+      {/* BỘ LỌC THEO KỲ THI */}
+      <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+        <h2 className="text-xl font-bold">
+          Danh sách câu hỏi ({filteredQuestions.length})
+        </h2>
+        <div className="flex items-center gap-2">
+          <label className="text-sm font-medium">Lọc theo kỳ thi:</label>
+          <select
+            className="border p-2 rounded text-sm"
+            value={filterExam}
+            onChange={(e) => setFilterExam(e.target.value)}
+          >
+            <option value="ALL">Tất cả kỳ thi</option>
+            {examList.map((ex) => (
+              <option key={ex} value={ex}>{ex}</option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       {loading ? (
         <p>Đang tải...</p>
-      ) : questions.length === 0 ? (
-        <p className="text-gray-500">Chưa có câu hỏi nào.</p>
+      ) : filteredQuestions.length === 0 ? (
+        <p className="text-gray-500">Không có câu hỏi nào.</p>
       ) : (
         <div className="space-y-3">
-          {questions.map((q, idx) => (
+          {filteredQuestions.map((q, idx) => (
             <div key={q.id} className="bg-white p-4 rounded shadow flex justify-between gap-4">
               <div>
+                <span className="inline-block bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded mb-1">
+                  {q.exam_name || 'Kỳ thi chung'}
+                </span>
                 <p className="font-semibold">
                   Câu {idx + 1}: {q.content}
                 </p>
                 <p className="text-xs text-gray-500 mt-1">Loại: {q.type}</p>
               </div>
-              <div className="flex gap-2 shrink-0">
+              <div className="flex gap-2 shrink-0 items-start">
                 <button
                   onClick={() => startEdit(q)}
                   className="bg-yellow-500 text-white px-3 py-1 rounded text-sm"

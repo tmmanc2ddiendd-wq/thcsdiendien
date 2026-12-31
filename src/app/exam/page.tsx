@@ -9,14 +9,14 @@ type Question = {
   type: string
   options: any
   correct_answer: any
+  exam_name: string
 }
 
 export default function ExamPage() {
-  const [questions, setQuestions] = useState<Question[]>([])
+  const [allQuestions, setAllQuestions] = useState<Question[]>([])
+  const [examList, setExamList] = useState<string[]>([])
+  const [selectedExam, setSelectedExam] = useState('')
   const [studentName, setStudentName] = useState('')
-  const [examName, setExamName] = useState('Kiểm tra 15 phút')
-  const [semester, setSemester] = useState('Học kỳ 1')
-  const [schoolYear, setSchoolYear] = useState('2025-2026')
   const [answers, setAnswers] = useState<Record<string, any>>({})
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -25,11 +25,23 @@ export default function ExamPage() {
   useEffect(() => {
     async function load() {
       const { data } = await supabase.from('questions').select('*')
-      setQuestions(data || [])
+      const list = data || []
+      setAllQuestions(list)
+
+      const exams = Array.from(
+        new Set(list.map((q) => q.exam_name || 'Kỳ thi chung'))
+      ).filter(Boolean)
+      setExamList(exams)
+      if (exams.length > 0) setSelectedExam(exams[0])
+
       setLoading(false)
     }
     load()
   }, [])
+
+  const questions = allQuestions.filter(
+    (q) => (q.exam_name || 'Kỳ thi chung') === selectedExam
+  )
 
   function handleAnswer(qId: string, value: any) {
     setAnswers((prev) => ({ ...prev, [qId]: value }))
@@ -40,7 +52,12 @@ export default function ExamPage() {
       alert('Vui lòng nhập họ tên học sinh trước khi nộp bài!')
       return
     }
+    if (!selectedExam) {
+      alert('Chưa chọn kỳ thi!')
+      return
+    }
     setSubmitting(true)
+
     let correctCount = 0
     let gradableCount = 0
 
@@ -66,9 +83,7 @@ export default function ExamPage() {
 
     const { error } = await supabase.from('attempts').insert({
       student_name: studentName.trim(),
-      exam_name: examName.trim() || 'Kỳ thi thử',
-      semester,
-      school_year: schoolYear,
+      exam_name: selectedExam,
       score,
       total_questions: questions.length,
       answers,
@@ -79,7 +94,7 @@ export default function ExamPage() {
       alert('Lỗi khi lưu điểm: ' + error.message)
     } else {
       setResult(
-        `Nộp bài thành công! Điểm của bạn: ${score}/10 (${correctCount}/${gradableCount} câu đúng)`
+        `Nộp bài thành công kỳ thi "${selectedExam}"! Điểm: ${score}/10 (${correctCount}/${gradableCount} câu đúng)`
       )
     }
   }
@@ -89,12 +104,8 @@ export default function ExamPage() {
   return (
     <main className="min-h-screen p-6 bg-gray-50 max-w-3xl mx-auto">
       <div className="flex justify-between mb-4">
-        <a href="/" className="text-blue-600 underline">
-          ← Về bảng xếp hạng
-        </a>
-        <a href="/admin" className="text-purple-600 underline">
-          Quản trị câu hỏi
-        </a>
+        <a href="/" className="text-blue-600 underline">← Về bảng xếp hạng</a>
+        <a href="/admin" className="text-purple-600 underline">Quản trị câu hỏi</a>
       </div>
 
       <h1 className="text-2xl font-bold mb-4">Làm bài thi</h1>
@@ -112,134 +123,116 @@ export default function ExamPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium">Tên kỳ thi / bài kiểm tra:</label>
-          <input
-            type="text"
-            className="border p-2 rounded w-full"
-            value={examName}
-            onChange={(e) => setExamName(e.target.value)}
-            placeholder="Ví dụ: Kiểm tra giữa kỳ 1"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-medium">Học kỳ:</label>
+          <label className="block text-sm font-medium">Chọn Kỳ thi / Bài kiểm tra:</label>
+          {examList.length === 0 ? (
+            <p className="text-sm text-red-500">Chưa có kỳ thi nào trong ngân hàng câu hỏi.</p>
+          ) : (
             <select
               className="border p-2 rounded w-full"
-              value={semester}
-              onChange={(e) => setSemester(e.target.value)}
+              value={selectedExam}
+              onChange={(e) => {
+                setSelectedExam(e.target.value)
+                setAnswers({})
+                setResult(null)
+              }}
             >
-              <option value="Học kỳ 1">Học kỳ 1</option>
-              <option value="Học kỳ 2">Học kỳ 2</option>
-              <option value="Cả năm">Cả năm</option>
+              {examList.map((ex) => (
+                <option key={ex} value={ex}>{ex}</option>
+              ))}
             </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium">Năm học:</label>
-            <select
-              className="border p-2 rounded w-full"
-              value={schoolYear}
-              onChange={(e) => setSchoolYear(e.target.value)}
-            >
-              <option value="2024-2025">2024-2025</option>
-              <option value="2025-2026">2025-2026</option>
-              <option value="2026-2027">2026-2027</option>
-            </select>
-          </div>
+          )}
         </div>
       </div>
 
-      {questions.length === 0 && <p>Chưa có câu hỏi trong ngân hàng.</p>}
+      {questions.length === 0 ? (
+        <p className="text-gray-500">Kỳ thi này chưa có câu hỏi.</p>
+      ) : (
+        <div className="space-y-6">
+          {questions.map((q, idx) => (
+            <div key={q.id} className="bg-white p-4 rounded shadow">
+              <p className="font-semibold mb-2">
+                Câu {idx + 1}: {q.content}
+              </p>
 
-      <div className="space-y-6">
-        {questions.map((q, idx) => (
-          <div key={q.id} className="bg-white p-4 rounded shadow">
-            <p className="font-semibold mb-2">
-              Câu {idx + 1}: {q.content}
-            </p>
+              {q.type === 'single_choice' && Array.isArray(q.options) && (
+                <div className="space-y-1">
+                  {q.options.map((opt: any, i: number) => (
+                    <label key={i} className="block cursor-pointer">
+                      <input
+                        type="radio"
+                        name={q.id}
+                        value={opt.label}
+                        onChange={() => handleAnswer(q.id, opt.label)}
+                        className="mr-2"
+                      />
+                      {opt.label}. {opt.text}
+                    </label>
+                  ))}
+                </div>
+              )}
 
-            {q.type === 'single_choice' && Array.isArray(q.options) && (
-              <div className="space-y-1">
-                {q.options.map((opt: any, i: number) => (
-                  <label key={i} className="block cursor-pointer">
+              {q.type === 'multiple_choice' && Array.isArray(q.options) && (
+                <div className="space-y-1">
+                  {q.options.map((opt: any, i: number) => (
+                    <label key={i} className="block cursor-pointer">
+                      <input
+                        type="checkbox"
+                        value={opt.label}
+                        onChange={(e) => {
+                          const prev = Array.isArray(answers[q.id]) ? answers[q.id] : []
+                          if (e.target.checked)
+                            handleAnswer(q.id, [...prev, opt.label])
+                          else
+                            handleAnswer(
+                              q.id,
+                              prev.filter((x: string) => x !== opt.label)
+                            )
+                        }}
+                        className="mr-2"
+                      />
+                      {opt.label}. {opt.text}
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              {q.type === 'true_false' && (
+                <div className="space-y-1">
+                  <label className="block cursor-pointer">
                     <input
                       type="radio"
                       name={q.id}
-                      value={opt.label}
-                      onChange={() => handleAnswer(q.id, opt.label)}
+                      value="true"
+                      onChange={() => handleAnswer(q.id, 'true')}
                       className="mr-2"
                     />
-                    {opt.label}. {opt.text}
+                    Đúng
                   </label>
-                ))}
-              </div>
-            )}
-
-            {q.type === 'multiple_choice' && Array.isArray(q.options) && (
-              <div className="space-y-1">
-                {q.options.map((opt: any, i: number) => (
-                  <label key={i} className="block cursor-pointer">
+                  <label className="block cursor-pointer">
                     <input
-                      type="checkbox"
-                      value={opt.label}
-                      onChange={(e) => {
-                        const prev = Array.isArray(answers[q.id])
-                          ? answers[q.id]
-                          : []
-                        if (e.target.checked)
-                          handleAnswer(q.id, [...prev, opt.label])
-                        else
-                          handleAnswer(
-                            q.id,
-                            prev.filter((x: string) => x !== opt.label)
-                          )
-                      }}
+                      type="radio"
+                      name={q.id}
+                      value="false"
+                      onChange={() => handleAnswer(q.id, 'false')}
                       className="mr-2"
                     />
-                    {opt.label}. {opt.text}
+                    Sai
                   </label>
-                ))}
-              </div>
-            )}
+                </div>
+              )}
 
-            {q.type === 'true_false' && (
-              <div className="space-y-1">
-                <label className="block cursor-pointer">
-                  <input
-                    type="radio"
-                    name={q.id}
-                    value="true"
-                    onChange={() => handleAnswer(q.id, 'true')}
-                    className="mr-2"
-                  />
-                  Đúng
-                </label>
-                <label className="block cursor-pointer">
-                  <input
-                    type="radio"
-                    name={q.id}
-                    value="false"
-                    onChange={() => handleAnswer(q.id, 'false')}
-                    className="mr-2"
-                  />
-                  Sai
-                </label>
-              </div>
-            )}
-
-            {q.type === 'essay' && (
-              <textarea
-                className="border p-2 rounded w-full"
-                rows={3}
-                placeholder="Nhập bài làm tự luận của bạn..."
-                onChange={(e) => handleAnswer(q.id, e.target.value)}
-              />
-            )}
-          </div>
-        ))}
-      </div>
+              {q.type === 'essay' && (
+                <textarea
+                  className="border p-2 rounded w-full"
+                  rows={3}
+                  placeholder="Nhập bài làm tự luận của bạn..."
+                  onChange={(e) => handleAnswer(q.id, e.target.value)}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {questions.length > 0 && (
         <button

@@ -9,13 +9,19 @@ function checkKey(req: NextRequest) {
   return true
 }
 
-// Lấy danh sách câu hỏi
+// Lấy danh sách câu hỏi (có thể lọc ?exam_name=...)
 export async function GET(req: NextRequest) {
   if (!checkKey(req)) {
     return NextResponse.json({ error: 'Sai hoặc thiếu API Key' }, { status: 401 })
   }
 
-  const { data, error } = await supabase.from('questions').select('*')
+  const { searchParams } = new URL(req.url)
+  const examName = searchParams.get('exam_name')
+
+  let query = supabase.from('questions').select('*')
+  if (examName) query = query.eq('exam_name', examName)
+
+  const { data, error } = await query
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ questions: data })
 }
@@ -27,7 +33,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json()
-  const { content, type, options, correct_answer } = body
+  const { content, type, options, correct_answer, exam_name } = body
 
   if (!content || !type) {
     return NextResponse.json({ error: 'Thiếu content hoặc type' }, { status: 400 })
@@ -35,7 +41,13 @@ export async function POST(req: NextRequest) {
 
   const { data, error } = await supabase
     .from('questions')
-    .insert({ content, type, options, correct_answer })
+    .insert({
+      content,
+      type,
+      options,
+      correct_answer,
+      exam_name: exam_name?.trim() || 'Kỳ thi chung',
+    })
     .select()
     .single()
 
@@ -50,7 +62,7 @@ export async function PUT(req: NextRequest) {
   }
 
   const body = await req.json()
-  const { id, content, type, options, correct_answer } = body
+  const { id, content, type, options, correct_answer, exam_name } = body
 
   if (!id) {
     return NextResponse.json({ error: 'Thiếu id câu hỏi' }, { status: 400 })
@@ -61,6 +73,7 @@ export async function PUT(req: NextRequest) {
   if (type !== undefined) updateData.type = type
   if (options !== undefined) updateData.options = options
   if (correct_answer !== undefined) updateData.correct_answer = correct_answer
+  if (exam_name !== undefined) updateData.exam_name = exam_name
 
   const { data, error } = await supabase
     .from('questions')
@@ -82,7 +95,6 @@ export async function DELETE(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   let id = searchParams.get('id')
 
-  // Nếu không truyền qua URL, thử đọc từ body
   if (!id) {
     try {
       const body = await req.json()
